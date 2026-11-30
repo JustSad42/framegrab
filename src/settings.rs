@@ -828,7 +828,17 @@ impl eframe::App for Settings {
                                 let st = crate::updater::check();
                                 self.update = Some(match st {
                                     crate::updater::State::UpToDate => "You're on the latest version.".into(),
-                                    crate::updater::State::Ready { version, .. } => format!("Version {version} downloaded; it installs the next time Framegrab is idle."),
+                                    // the running app installs it; with none running, this window does
+                                    crate::updater::State::Ready { version, path } => {
+                                        if crate::app::send_to_running("update") {
+                                            format!("Installing version {version}. If a capture is open, it installs as soon as you close it.")
+                                        } else {
+                                            match crate::updater::apply(&path) {
+                                                Ok(()) => format!("Version {version} is installed and running. Reopen Settings to see it."),
+                                                Err(e) => e,
+                                            }
+                                        }
+                                    }
                                     crate::updater::State::Error(e) => e,
                                     _ => String::new(),
                                 });

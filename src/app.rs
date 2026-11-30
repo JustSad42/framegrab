@@ -980,6 +980,11 @@ fn copydata(s: &str) {
             with(|a| a.cfg = cfg);
         }
         "quit" => quit(),
+        "update" => {
+            if let Some(host) = with(|a| a.host) {
+                crate::updater::check_now(host);
+            }
+        }
         "pin" => {
             // pin <history id>
             let img = rest.parse::<u64>().ok().and_then(crate::history::find).and_then(|e| output::read_png(std::path::Path::new(&e.image)).ok());

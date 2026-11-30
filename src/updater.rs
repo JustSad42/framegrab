@@ -4,7 +4,8 @@
 use sha2::{Digest, Sha256};
 use std::sync::Mutex;
 use std::time::Duration;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, PostQuitMessage, SetTimer, WM_TIMER};
 
 pub const REPO: &str = "JustSad42/framegrab";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -20,6 +21,8 @@ pub enum State {
 }
 
 pub static STATE: Mutex<State> = Mutex::new(State::Idle);
+/// Held while a check downloads, so two never write the same file and nothing installs a half-written one.
+static CHECKING: Mutex<()> = Mutex::new(());
 
 fn parse(v: &str) -> (u32, u32, u32) {
     let mut it = v.trim_start_matches('v').split('.').map(|x| x.parse::<u32>().unwrap_or(0));
@@ -51,6 +54,7 @@ fn get_bytes(url: &str, limit: u64) -> Result<Vec<u8>, String> {
 }
 
 pub fn check() -> State {
+    let _one = CHECKING.lock().unwrap_or_else(|e| e.into_inner());
     *STATE.lock().unwrap() = State::Checking;
     let res = (|| -> Result<State, String> {
         let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
@@ -123,15 +127,29 @@ pub fn spawn_auto(host: HWND, enabled: bool) {
         })
         .ok();
     unsafe {
-        windows::Win32::UI::WindowsAndMessaging::SetTimer(Some(host), TIMER_ID, 30_000, None);
+        SetTimer(Some(host), TIMER_ID, 30_000, None);
     }
 }
 
+/// Asked for from Settings (the running app does it): check now and install as soon as it is idle,
+/// also when automatic updates are off.
+pub fn check_now(host: HWND) {
+    unsafe { SetTimer(Some(host), TIMER_ID, 30_000, None) };
+    let host = host.0 as isize;
+    std::thread::spawn(move || {
+        if matches!(check(), State::Ready { .. }) {
+            // try at once instead of at the next tick
+            let _ = unsafe { PostMessageW(Some(HWND(host as _)), WM_TIMER, WPARAM(TIMER_ID), LPARAM(0)) };
+        }
+    });
+}
+
 pub fn on_timer(_host: HWND) {
+    let Ok(_one) = CHECKING.try_lock() else { return };
     let st = STATE.lock().unwrap().clone();
     if let State::Ready { path, .. } = st {
         if crate::app::is_idle() && apply(&path).is_ok() {
-            unsafe { windows::Win32::UI::WindowsAndMessaging::PostQuitMessage(0) };
+            unsafe { PostQuitMessage(0) };
         }
     }
 }

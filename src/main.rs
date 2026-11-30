@@ -31,7 +31,7 @@ mod updater;
 mod winfo;
 mod win;
 
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows_core::PCWSTR;
 
@@ -58,14 +58,27 @@ fn main() {
     }
 
     let name = win::wide(if config::test_mode() { "Local\\Framegrab-test" } else { "Local\\Framegrab" });
-    let _mutex = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) };
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        // Already running: a plain launch opens Settings, background launches do nothing.
-        if !has("--background") {
-            app::spawn_self(&["--settings"]);
+    // After a self-update the old copy is still closing: wait up to 10 s for it instead of seeing it as running.
+    let mut waits = if has("--updated") { 100 } else { 0 };
+    let _mutex = loop {
+        let mutex = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) };
+        if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
+            break mutex;
         }
-        return;
-    }
+        if waits == 0 {
+            // Already running: a plain launch opens Settings, background launches do nothing.
+            if !has("--background") {
+                app::spawn_self(&["--settings"]);
+            }
+            return;
+        }
+        waits -= 1;
+        // our own handle would keep the name alive after the old copy is gone
+        if let Ok(h) = mutex {
+            let _ = unsafe { CloseHandle(h) };
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
     updater::cleanup();
     app::run(has("--background"));
 }
