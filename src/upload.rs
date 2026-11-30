@@ -5,11 +5,12 @@ use crate::config::{Upload, UploadProvider};
 
 /// HTTP client using Windows' own TLS (SChannel), so no TLS library is bundled in the exe.
 pub fn http(timeout_secs: u64, status_as_error: bool) -> ureq::Agent {
-    use ureq::tls::{TlsConfig, TlsProvider};
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(timeout_secs)))
         .http_status_as_error(status_as_error)
-        .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).build())
+        // Windows' certificate store: the default is a bundled root list, which rejects some valid sites
+        .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build())
         .build()
         .into()
 }
@@ -130,6 +131,22 @@ mod net_tests {
         let mut r = super::http(15, false).get("https://api.github.com/zen").header("User-Agent", "Framegrab").call().expect("request");
         assert_eq!(r.status().as_u16(), 200);
         assert!(!r.body_mut().read_to_string().unwrap().is_empty());
+    }
+
+    /// A real upload with a saved custom-server setup, e.g. to check a server's certificate is accepted:
+    /// `FRAMEGRAB_UPLOAD_CONFIG=<config.json> cargo test --release custom_upload -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn custom_upload() {
+        let path = std::env::var("FRAMEGRAB_UPLOAD_CONFIG").expect("FRAMEGRAB_UPLOAD_CONFIG");
+        let cfg: crate::config::Config = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let img = crate::capture::Image::new(64, 64);
+        let avif = crate::output::encode(&img, crate::config::ImgFormat::Avif, 80).unwrap();
+        for (ext, bytes) in [("png", crate::output::encode_png(&img, true).unwrap()), ("avif", avif)] {
+            let r = super::upload(&cfg.upload, &bytes, &format!("framegrab-upload-test.{ext}"), ext);
+            println!("{ext}: {}", r.as_ref().map_or_else(|e| e.clone(), |l| format!("got a link ending {}", &l[l.len().saturating_sub(9)..])));
+            assert!(r.is_ok());
+        }
     }
 
     /// ImgBB rejects a made-up key with a readable reason: `cargo test --release imgbb_bad_key -- --ignored`.
