@@ -2,6 +2,25 @@
 
 A fast replacement for the Windows Snipping Tool: screenshots, text grab (OCR), scrolling capture and screen recording, all from the Print Screen key. Native Rust, runs in the background with no tray icon (about 0.5 MB working set and no CPU while idle). Open Framegrab again from the Start menu to get Settings.
 
+![The editor with a box, arrows, a callout, numbered step, highlighter and spotlight on a screenshot](docs/screenshots/editor.png)
+
+## How to use it
+
+1. Press **Print Screen** and drag an area, or click a window.
+2. The capture is copied and saved. A small card offers **Edit**, **Text**, pin and upload.
+3. Open Framegrab from the Start menu to change what happens.
+
+| | |
+|---|---|
+| ![Smart redact pixelated the email address and phone number](docs/screenshots/redact.png) | ![The trim window reading the text in a paused video frame](docs/screenshots/trim.png) |
+| **Smart redact** (`X`) pixelates personal details it can read. | **Trim** a recording without re-encoding, or read the text in a frame. |
+| ![Settings: shortcuts](docs/screenshots/shortcuts.png) | ![Settings: what happens after a capture](docs/screenshots/capture.png) |
+| **Shortcuts** can all be changed. | **Capture:** clipboard, file format, file name and folder. |
+| ![Settings: text grab](docs/screenshots/text-grab.png) |  |
+| **Text grab:** line breaks, tables, QR codes and translation. |  |
+
+<sub>The captured pictures are made up.</sub>
+
 ## Shortcuts
 
 All shortcuts can be changed in Settings (click a shortcut, press the new keys). Print Screen can also open a menu that asks what to capture. Hotkeys pause automatically in full-screen games, or by hand in Settings.
