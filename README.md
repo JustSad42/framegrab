@@ -33,7 +33,7 @@ A small card offers **Edit**, **Text**, copy, **pin**, upload, show in folder an
 - **History** (first page of Settings): the last 20 captures, kept even when saving is off. Click to copy, drag one out, pin, edit or remove.
 - **Pin to screen**: an always-on-top copy to work from. Drag to move, wheel to zoom, `0` for actual size, `Ctrl+C` to copy, right-click for more, double-click or `Esc` to close.
 
-Text grab keeps line breaks, joins paragraphs or puts everything on one line; tables are copied tab-separated (they paste as cells) and QR codes are decoded. When the text is just a link, email address or code, only that is copied. Translation can be set up once (LibreTranslate or DeepL with your key; off by default) so grabbed text in another language is copied in yours.
+Text grab keeps line breaks, joins paragraphs or puts everything on one line; tables are copied tab-separated (they paste as cells) and QR codes are decoded. When the text is just a link, email address or code, only that is copied. Translation can be set up once (on this PC with [StreamTranslator](https://github.com/JustSad42/StreamTranslator)'s translator, into English, or LibreTranslate or DeepL with your key; off by default) so grabbed text in another language is copied in yours.
 
 The editor has arrows, curved arrows, rectangles, ellipses, lines, pen, highlighter, text, callout bubbles, numbered steps, spotlight, pixelate, crop and an eyedropper, with undo/redo and a beautify switch. Arrow tips snap to the nearest edge (`Alt` to place freely). **Smart redact** (`X`) reads the image and pixelates email addresses, phone/card numbers and API keys or tokens; `Ctrl+Z` undoes it. **Done** (or Enter) saves in your chosen format and copies the result.
 

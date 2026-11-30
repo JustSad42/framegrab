@@ -90,6 +90,8 @@ pub enum TranslateProvider {
     Off,
     Libre,
     DeepL,
+    /// StreamTranslator's translator on this PC (into English).
+    Local,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Default)]

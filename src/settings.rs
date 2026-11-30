@@ -669,10 +669,12 @@ impl Settings {
         ui.separator();
         let t = &mut c.translate;
         row(ui, "Translate to", |ui| {
-            segmented(ui, &mut t.provider, &[(TranslateProvider::Off, "Off"), (TranslateProvider::Libre, "LibreTranslate"), (TranslateProvider::DeepL, "DeepL")]);
+            segmented(ui, &mut t.provider, &[(TranslateProvider::Off, "Off"), (TranslateProvider::Libre, "LibreTranslate"), (TranslateProvider::DeepL, "DeepL"), (TranslateProvider::Local, "This PC")]);
         });
         if t.provider == TranslateProvider::Off {
             hint(ui, "Off: grabbed text stays on your PC. Turn on to translate it automatically before it's copied.");
+        } else if t.provider == TranslateProvider::Local {
+            hint(ui, "Into English, with StreamTranslator's translator (version 3.5 or later) running on this PC without opening the app. Nothing leaves your PC. Each grab takes a few seconds while the model loads, and the first one can take half a minute.");
         } else {
             let lang = crate::translate::ui_language();
             text_field(ui, "Target language", &mut t.target, &format!("{lang}  (Windows language)"), false);
