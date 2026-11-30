@@ -30,8 +30,8 @@ pub fn target(cfg: &Translate) -> String {
     if t.is_empty() { ui_language() } else { t }
 }
 
-/// StreamTranslator's uninstall entry (its installer's AppId).
-const ST_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{9D3A51C4-7B2E-4F0A-8C61-2E5B7A9F0D13}_is1";
+/// StreamTranslator's uninstall entry: the AppId of its normal installer (the test installer has another).
+const ST_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{4C7E1B92-3A5D-4F8E-B0C6-57A1D9E2F310}_is1";
 
 fn st_value(name: &str) -> Option<String> {
     let (key, name) = (crate::win::wide(ST_KEY), crate::win::wide(name));
@@ -171,6 +171,19 @@ mod tests {
             let r = translate(&cfg, text);
             println!("{:?} in {} ms -> {r:?}", text, t.elapsed().as_millis());
             assert!(r.is_ok());
+        }
+    }
+
+    /// Reads the installed app's entry, which the end-to-end test skips. Run where StreamTranslator is installed:
+    /// `cargo test --release finds_installed_translator -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn finds_installed_translator() {
+        let r = stream_translator();
+        println!("{r:?}");
+        match r {
+            Ok(exe) => assert!(exe.is_file(), "{exe:?}"),
+            Err(e) => assert!(e.starts_with("Update StreamTranslator ("), "{e}"),
         }
     }
 
