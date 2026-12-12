@@ -58,7 +58,7 @@ The editor has arrows, curved arrows, rectangles, ellipses, lines, pen, highligh
 
 ## Recording
 
-MP4 (H.264 + AAC through Media Foundation, hardware encoder when available; 60 fps by default) or GIF. A 1080p60 recording where every frame changes encodes at ~280 fps on an RTX 4080 machine. System sound and microphone can be switched on the recording bar; the last choice is remembered. Recordings go to `Videos\Screen Recordings`. The bar and frame never appear in the video.
+MP4 (H.264 + AAC through Media Foundation, hardware encoder when available; 60 fps by default) or GIF. MP4 recordings fit within 1920×1080. A full 4K desktop records at 1080p without cropping or changing the display resolution. Smaller selections keep their original size, and GIFs and screenshots are unaffected. A 1080p60 recording where every frame changes encodes at ~280 fps on an RTX 4080 machine. System sound and microphone can be switched on the recording bar; the last choice is remembered. Recordings go to `Videos\Screen Recordings`. The bar and frame never appear in the video.
 
 **Trim** (on the card after recording, or Settings › Recording › Open video… for any MP4): drag the start and end, play it back, and save. Nothing is re-encoded, so saving is instant and lossless; the start lands on a keyframe (recordings have one every second). **Read text** reads the paused frame and copies it.
 

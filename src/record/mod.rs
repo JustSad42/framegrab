@@ -236,11 +236,59 @@ fn capture_loop(area: Rect, fps: u32, cursor: bool, clock: Arc<Clock>, stop: Arc
     }
 }
 
+// Keep the capture rectangle intact and round the encoded size to even NV12 dimensions.
+fn mp4_size(w: u32, h: u32) -> (u32, u32) {
+    let scale = (1920.0 / w as f64).min(1080.0 / h as f64).min(1.0);
+    let even = |n: u32| ((n as f64 * scale / 2.0).round() as u32 * 2).max(16);
+    (even(w), even(h))
+}
+
+fn mp4_frame<'a>(img: &'a Image, w: u32, h: u32, scratch: &'a mut Image) -> &'a Image {
+    if (img.w, img.h) == (w, h) {
+        return img;
+    }
+    if (img.w, img.h) != (2 * w, 2 * h) {
+        *scratch = img.resize(w, h);
+        return scratch;
+    }
+    // UHD to Full HD: average each 2x2 block, reusing the frame buffer at 60 fps.
+    if (scratch.w, scratch.h) != (w, h) {
+        *scratch = Image::new(w, h);
+    }
+    let stride = img.w as usize * 4;
+    for (rows, dst) in img.px.chunks_exact(2 * stride).zip(scratch.px.chunks_exact_mut(stride / 2)) {
+        let (top, bottom) = rows.split_at(stride);
+        for ((a, b), pixel) in top.chunks_exact(8).zip(bottom.chunks_exact(8)).zip(dst.chunks_exact_mut(4)) {
+            for c in 0..4 {
+                let sum = a[c] as u16 + a[c + 4] as u16 + b[c] as u16 + b[c + 4] as u16;
+                pixel[c] = ((sum + 2) / 4) as u8;
+            }
+        }
+    }
+    scratch
+}
+
+#[test]
+fn mp4_scaling() {
+    assert_eq!(mp4_size(3840, 2160), (1920, 1080));
+    assert_eq!(mp4_size(2560, 1440), (1920, 1080));
+    assert_eq!(mp4_size(3440, 1440), (1920, 804));
+    assert_eq!(mp4_size(1280, 720), (1280, 720));
+    let mut src = Image::new(4, 4);
+    for (i, pixel) in src.px.chunks_exact_mut(4).enumerate() {
+        pixel.copy_from_slice(&[i as u8 * 2, 20, 100, 255]);
+    }
+    let mut scratch = Image::new(0, 0);
+    let frame = mp4_frame(&src, 2, 2, &mut scratch);
+    assert_eq!(frame.px, [5,20,100,255, 9,20,100,255, 21,20,100,255, 25,20,100,255]);
+}
+
 fn encode_mp4(rx: Receiver<Msg>, path: &std::path::Path, area: Rect, fps: u32, audio: bool, ready: SyncSender<Result<(), String>>) -> Result<Option<Image>, String> {
     unsafe {
         let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
     }
-    let mp4 = match mp4::Mp4::new(path, area.w as u32, area.h as u32, fps, audio) {
+    let (w, h) = mp4_size(area.w as u32, area.h as u32);
+    let mp4 = match mp4::Mp4::new(path, w, h, fps, audio) {
         Ok(m) => {
             let _ = ready.send(Ok(()));
             m
@@ -255,7 +303,9 @@ fn encode_mp4(rx: Receiver<Msg>, path: &std::path::Path, area: Rect, fps: u32, a
     let mut pending: Option<(Image, Duration)> = None;
     let frame = Duration::from_secs_f64(1.0 / fps as f64);
     let mut err = None;
-    let flush = |img: &Image, t: Duration, next: Option<Duration>, nv12: &mut Vec<u8>| {
+    let mut scratch = Image::new(0, 0);
+    let mut flush = |img: &Image, t: Duration, next: Option<Duration>, nv12: &mut Vec<u8>| {
+        let img = mp4_frame(img, w, h, &mut scratch);
         mp4::bgra_to_nv12(&img.px, img.w as usize, img.h as usize, nv12);
         let dur = next.map(|n| n.saturating_sub(t)).unwrap_or(frame).max(Duration::from_millis(1));
         mp4.video(nv12, (t.as_nanos() / 100) as i64, (dur.as_nanos() / 100) as i64)
@@ -366,4 +416,25 @@ fn encode_gif(rx: Receiver<Msg>, path: &std::path::Path, area: Rect, fps: u32, r
     }
     writer.join().map_err(|_| "GIF writer crashed".to_string())??;
     Ok(thumb)
+}
+
+#[test]
+#[ignore = "requires Windows Media Foundation and FRAMEGRAB_OUT"]
+fn mp4_uhd_recording() {
+    let path = PathBuf::from(std::env::var_os("FRAMEGRAB_OUT").unwrap()).join("uhd-test.mp4");
+    let (tx, rx) = sync_channel(2);
+    let (ready, started) = sync_channel::<Result<(), String>>(1);
+    let producer = std::thread::spawn(move || {
+        started.recv().unwrap().unwrap();
+        for i in 0..60 {
+            let mut img = Image::new(3840, 2160);
+            for row in img.px.chunks_exact_mut(3840 * 4) {
+                row[1920 * 4..].fill(255);
+                row[i * 80..i * 80 + 160].fill(255);
+            }
+            tx.send(Msg::Video(img, Duration::from_secs_f64(i as f64 / 60.0))).unwrap();
+        }
+    });
+    encode_mp4(rx, &path, Rect::new(0, 0, 3840, 2160), 60, false, ready).unwrap();
+    producer.join().unwrap();
 }
